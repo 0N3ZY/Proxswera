@@ -36,3 +36,12 @@ test("Cloudflare previews use the PR preview backend rather than production", as
   assert.equal(config.previews.vars.RENDER_ORIGIN, "https://scramjetfork-pr-1.onrender.com");
   assert.notEqual(config.previews.vars.RENDER_ORIGIN, config.vars.RENDER_ORIGIN);
 });
+
+test("Vercel builds the workspace in dependency order and serves the demo output", async () => {
+  const config = JSON.parse(await readFile(new URL("../../vercel.json", import.meta.url), "utf8"));
+  assert.equal(config.buildCommand, "bash scripts/vercel-build.sh");
+  assert.equal(config.outputDirectory, "packages/demo/dist");
+  const script = await readFile(new URL("../../scripts/vercel-build.sh", import.meta.url), "utf8");
+  assert.ok(script.indexOf("rewriter:build") < script.indexOf("rspack build"));
+  assert.ok(script.indexOf("rspack build") < script.indexOf("scramjet-demo build"));
+});
