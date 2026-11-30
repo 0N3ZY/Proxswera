@@ -5,14 +5,14 @@
 
 <div align="center">
   <a href="https://www.npmjs.com/package/@stringshot/proxswera"><img src="https://img.shields.io/npm/v/@stringshot/proxswera.svg?maxAge=3600" alt="npm version" /></a>
-  <img src="https://img.shields.io/github/issues/StringShot/Proxswera?style=flat&color=orange" />
-  <img src="https://img.shields.io/github/stars/StringShot/Proxswera?style=flat&color=orange" />
+  <img src="https://img.shields.io/github/issues/0N3ZY/Proxswera?style=flat&color=orange" />
+  <img src="https://img.shields.io/github/stars/0N3ZY/Proxswera?style=flat&color=orange" />
 </div>
 
 ---
 
 Proxswera is an open-source browser and web proxy built upon Scramjet, designed to help users access the open web in environments affected by internet censorship and network restrictions.<br><br>
-Proxswera builds on Scramjet's interception, rewriting, and sandboxing techniques, with ongoing development maintained through a combination of AI-assisted updates and human contributions. This collaborative approach aims to keep the project up to date while continually improving compatibility, performance, and reliability.<br><br>
+Proxswera builds on Scramjet's interception, rewriting, and sandboxing techniques, with development maintained through human contributions. Autonomous maintenance tooling is being developed separately and is not required for the proxy runtime.<br><br>
 
 <div align="center">
  <a href="https://github.com/MercuryWorkshop/scramjet/wiki">Documentation</a> | <a href="https://scramjet.mercurywork.shop">Playground</a> | <a href="https://discord.gg/tmApqGqfX2">Discord</a>
@@ -45,7 +45,7 @@ Some of the popular websites that Proxswera supports include:
 
 #### Building
 
-- Clone the repository with `git clone --recursive https://github.com/StringShot/Proxswera`
+- Clone the repository with `git clone --recursive https://github.com/0N3ZY/Proxswera`
 - Install the dependencies with `pnpm i`
 - Change directories with `cd packages/core`
 - Build the rewriter with `pnpm rewriter:build`
