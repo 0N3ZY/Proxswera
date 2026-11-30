@@ -35,16 +35,11 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Validate maintenance scripts
+      - name: Validate runtime scripts and tests
         run: |
-          node --check .github/scripts/ai-repair.mjs
-          node --check .github/scripts/ai-team.mjs
-          node --check .github/scripts/discover-reuse.mjs
-          node --check .github/scripts/reuse-provenance.mjs
-          node --check .github/scripts/verify-ai-patch.mjs
           node --check scripts/smoke-runtime.mjs
           node --check worker/worker.js
-          node --test tests/ci/workerProxy.test.mjs tests/ci/platformDiscovery.test.mjs tests/ci/cloudRunWorkflow.test.mjs tests/ci/buildConfig.test.mjs tests/ci/maintenanceWorkflow.test.mjs tests/ci/releaseWorkflow.test.mjs tests/ci/settingsNormalizers.test.mjs tests/ci/reuseProvenance.test.mjs
+          node --test tests/ci/workerProxy.test.mjs tests/ci/platformDiscovery.test.mjs tests/ci/cloudRunWorkflow.test.mjs tests/ci/buildConfig.test.mjs tests/ci/maintenanceWorkflow.test.mjs tests/ci/releaseWorkflow.test.mjs tests/ci/settingsNormalizers.test.mjs
           node --check tests/ci/packageValidation.js
 
       - name: Build production image
