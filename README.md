@@ -40,7 +40,7 @@ These are inherited upstream examples, not a guarantee that every site or featur
 
 - Git (with submodule support)
 - Node.js **22.18 or newer, but below 25**
-- Corepack and pnpm **10.12.1**
+- Corepack and pnpm **10.26.1**
 - Rust toolchain via rustup, including the WebAssembly target
 - `wasm-bindgen-cli` **0.2.105**
 - Binaryen's `wasm-opt`
@@ -64,7 +64,7 @@ Install [Binaryen](https://github.com/WebAssembly/binaryen) using its release fo
 git clone --recurse-submodules https://github.com/0N3ZY/Proxswera.git
 cd Proxswera
 corepack enable
-corepack prepare pnpm@10.12.1 --activate
+corepack prepare pnpm@10.26.1 --activate
 pnpm install
 ```
 
