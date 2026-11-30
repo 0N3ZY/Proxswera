@@ -7,7 +7,7 @@ This guide describes the repository's current local development path.
 | Tool | Version / purpose |
 | --- | --- |
 | Node.js | `>=22.18.0 <25` |
-| pnpm | `10.12.1`, activated through Corepack |
+| pnpm | `10.26.1`, activated through Corepack |
 | Rust | rustup-managed toolchain; the container build currently installs nightly |
 | Rust target | `wasm32-unknown-unknown` |
 | wasm-bindgen-cli | `0.2.105` |
@@ -32,7 +32,7 @@ Install [Binaryen](https://github.com/WebAssembly/binaryen) for your OS and conf
 git clone --recurse-submodules https://github.com/0N3ZY/Proxswera.git
 cd Proxswera
 corepack enable
-corepack prepare pnpm@10.12.1 --activate
+corepack prepare pnpm@10.26.1 --activate
 pnpm install
 ```
 
