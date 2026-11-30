@@ -31,5 +31,5 @@
     "prettier": "^3.6.2",
     "wrangler": "^4.135.0"
   },
-  "packageManager": "pnpm@10.12.1"
+  "packageManager": "pnpm@10.26.1"
 }
