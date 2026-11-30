@@ -16,7 +16,7 @@ RUN curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --pr
 RUN cargo install wasm-bindgen-cli --version 0.2.105
 RUN cargo install --git https://github.com/r58playz/wasm-snip
 
-RUN corepack enable && corepack prepare pnpm@10.12.1 --activate
+RUN corepack enable && corepack prepare pnpm@10.26.1 --activate
 
 COPY . .
 
@@ -35,7 +35,7 @@ ENV PORT=10000
 # Install only the root package's production dependencies. The workspace
 # manifests are needed for pnpm's catalog, but the frontend/build packages
 # are deliberately excluded from the runtime dependency graph.
-RUN corepack enable && corepack prepare pnpm@10.12.1 --activate
+RUN corepack enable && corepack prepare pnpm@10.26.1 --activate
 COPY --from=build /app/package.json ./package.json
 COPY --from=build /app/pnpm-workspace.yaml ./pnpm-workspace.yaml
 COPY --from=build /app/patches/htmlparser2@12.0.0.patch ./patches/htmlparser2@12.0.0.patch
