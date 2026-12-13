@@ -1,103 +1,78 @@
-# Proxswera project status and development history
+# Proxswera project status
 
-**Snapshot date:** 2026-11-07  
+**Snapshot date:** 2026-12-13  
 **Repository:** [0N3ZY/Proxswera](https://github.com/0N3ZY/Proxswera)  
 **Upstream:** [MercuryWorkshop/Scramjet](https://github.com/MercuryWorkshop/scramjet)
 
-This is an evidence-based snapshot of work recorded in the repository and project discussions. It separates implemented code, tested behaviour, configured services, experiments, and future ideas. A configured account or workflow is not proof of a live production integration.
+This document distinguishes merged code, proposed architecture, and work that has not yet been implemented. A configured provider or a design document is not proof of a live production integration.
 
-## Product identity
+## Repository and pull-request state
 
-Proxswera is an open-source browser and web proxy based on Scramjet. It aims to help users access the open web in environments affected by internet censorship and network restrictions.
+- **PR #3 — merged:** integrated the runtime, hosting and CI improvements onto the current Proxswera main branch. This includes the multi-stage Docker build, lightweight production static server, Wisp WebSocket handling, runtime protections and build fixes.
+- **PR #1 — superseded:** the earlier runtime/hosting maintenance branch is stale and duplicates work that was brought forward through PR #3. It should not be merged.
+- **PR #4 — open draft:** proposes synchronizing 82 upstream Scramjet commits. It remains a review-only change until engine/runtime compatibility, branding, build tooling, tests and CI have been validated. Do not merge it simply to clear the PR queue.
+- **Architecture work:** the branch architecture/platform-agnostic-e2ee records the five-platform target, routing policy and E2EE design. It is not merged and does not authorize production changes.
 
-The GitHub repository has been renamed to `0N3ZY/Proxswera`. The product description and local setup instructions are in the README; the wider rebrand is being applied on the maintenance PR branch.
+## Product and runtime
 
-- **Logo:** awaiting the project owner's original artwork. Planned README asset: `assets/proxswera-logo.svg`.
-- **Demo favicon:** `packages/demo/public/icon.png` remains the inherited upstream icon and should be replaced when the new artwork is supplied.
-- **Upstream package identifiers:** names such as `@mercuryworkshop/scramjet` are intentionally retained for compatibility and attribution.
+Proxswera is an open-source browser and web proxy based on Scramjet. Upstream package names, notices, attribution and licence obligations must remain intact.
 
-## Engineering work implemented in the maintenance branch
+The merged production runtime uses a lightweight Node.js static server and keeps Wisp WebSocket upgrades on the same Render host. It exposes /healthz and /__platforms, serves the compiled frontend, and includes protections for static paths and private-network proxy destinations. Local development retains Vite and Rspack.
 
-### Runtime and build pipeline
+The runtime and proxy engine are not being replaced by the hosting split. Platform changes must preserve the existing Scramjet behavior and Wisp compatibility.
 
-The open maintenance PR contains work to:
-- Build the Rust/WebAssembly rewriter and frontend in a Docker build stage.
-- Use a smaller Node.js runtime stage rather than carrying the full Rust/frontend toolchain into production.
-- Serve compiled frontend assets through a lightweight Node HTTP server in production.
-- Keep Vite middleware and the Rspack build/watch process for local development.
-- Attach the Wisp WebSocket endpoint to the same HTTP server.
-- Add `/healthz` and `/__platforms` endpoints.
-- Add static asset handling, MIME types, cache headers, HEAD support, SPA navigation fallback, and real 404s for missing assets.
-- Reject encoded path traversal and symlink escapes from the static build directory.
-- Restrict production proxying from reaching loopback/private-network destinations.
+## Five-platform target
 
-### Validation
+| Platform | Intended responsibility | Implementation status |
+| --- | --- | --- |
+| Cloudflare | Edge ingress, DNS, TLS, filtering and routing | Worker exists; production routing/cutover is not verified |
+| Vercel | Frontend builds, previews and static asset delivery | Project exists; current deployment health must be rechecked |
+| Netlify | Stateless serverless API functions | Target selected; function inventory and migration are not yet complete |
+| Render | Persistent Node runtime, Wisp WebSockets and long-lived work | Current runtime host |
+| Supabase | PostgreSQL, authentication, storage and realtime | Target data platform; schema, RLS and connection behavior require a fresh audit |
 
-The repository contains CI checks, package-structure checks, workflow policy tests, platform-discovery tests, Worker proxy tests, and production runtime smoke tests.
+GitHub remains source control, CI and the engineering control plane; it is not counted as one of the five hosting/data platforms. Context7 and Superpowers are development-time tools.
 
-Runtime smoke coverage includes HTTP and HEAD requests, static assets, SPA fallback, missing assets, path traversal, symlink escapes, unsupported methods, and a Wisp WebSocket handshake.
+Google Cloud Run is excluded. Its preview workflow, documentation and provider entry are being removed from the architecture branch. Do not create Cloud Run resources or add it as a fallback.
 
-Earlier revisions of the maintenance PR recorded successful CI and Docker/runtime smoke runs. In the most recent inspected CI run (42072049733), build, package validation, frontend, rewriter, and application test jobs succeeded; the generated-lockfile housekeeping job failed because GitHub rejected its push under a repository rule waiting for Code Scanning results. The current final PR head has no fresh GitHub Actions check run yet, and its Vercel status is rate-limited (retry window 24 hours). GitHub also currently marks PR #1 as dirty/non-mergeable against main; that branch conflict must be resolved before merging. Earlier successful jobs do not certify later commits. No production merge or production deployment is implied by those test results.
+## Serverless migration status
 
-## Hardware acceleration and device optimisation
+The checked-in devserver.ts is the persistent Render runtime. It serves compiled static files, health/platform metadata and Wisp upgrades. The repository root currently has no netlify.toml or Netlify Functions entry point.
 
-**Status: researched/planned; no Proxswera-specific hardware-acceleration implementation has been completed or verified.**
+Therefore, do not assume that serverless functions have already been migrated. The next engineering step is to inventory all API handlers, background jobs and server-side operations across the repository and classify each as:
 
-Ideas discussed for future investigation:
-- Capability detection before selecting an acceleration path.
-- WebGPU as an optional path, with WebGL and CPU fallbacks.
-- WebAssembly SIMD for suitable CPU-bound processing.
-- Web Workers for work that can safely move off the browser main thread.
-- Repeatable benchmarks for startup time, throughput, CPU, memory, and responsiveness.
-- Compatibility testing across NVIDIA, AMD, Intel, and Apple GPUs, plus Android/iOS devices and major browsers.
+- Netlify-eligible stateless function;
+- Render-only persistent or long-lived workload;
+- browser/frontend responsibility;
+- obsolete functionality that can be removed only after confirming it is unused.
 
-A browser application cannot install GPU drivers or directly control a graphics driver. GPU access is mediated by the browser, OS, and device. Rendering of websites loaded through the proxy remains primarily handled by the user's browser and device. Do not advertise WebGPU, WebGL, SIMD, or worker-based acceleration until code, fallback behaviour, and tests exist.
+Only after this inventory should Netlify function entry points, rewrites and integration tests be added. The public /api/* contract must remain stable, and stateful/authenticated operations must fail closed.
 
-## Platforms and tools used or investigated
+## Security and E2EE status
 
-| Platform / tool | Recorded use and current state |
-| --- | --- |
-| **GitHub** | Primary source repository, pull requests, Actions CI, code review and upstream sync. |
-| **Render** | Primary Node/Wisp runtime target. The production service is labelled `Proxswera` and currently reports `https://scramjetfork.onrender.com`; the PR #1 preview is `https://scramjetfork-pr-1.onrender.com`. Both provider-generated addresses still use legacy slugs, so they are deliberately retained until Render confirms replacement URLs. |
-| **Vercel** | Project is named `proxswera` and `https://proxswera.vercel.app` has now been added and verified as a project domain. The previous `scramjetfork-frontend.vercel.app` domain remains attached during transition. The latest deployment reports `ERROR` and the project is not marked live, so the new address is registered but not yet a confirmed working frontend. |
-| **Cloudflare Workers** | Account Worker is named `proxswera`, matching `wrangler.jsonc`, but the existing deployed script was a dashboard-generated Hello World rather than a verified Proxswera edge deployment. `workers.dev` is disabled and no custom Worker domains are attached. Do not enable public routing until the application Worker is deployed and HTTP/WebSocket-tested. |
-| **Cloudflare Pages** | A deployment workflow exists, but the intended frontend split-routing path is not verified end to end. |
-| **Supabase** | A project exists for future data/auth/storage capabilities. At the recorded inspection it was healthy but had no application tables; no application schema or production data integration had been completed. |
-| **Google Cloud Run** | A manual, protected, preview-only workflow and documentation were added. No Cloud Run service or Artifact Registry resource was provisioned; this remains inactive pending explicit cost/billing approval. |
-| **Context7** | Development-time documentation lookup for current library/API references. Not part of application request routing. |
-| **Superpowers** | Development-time engineering workflow support for planning, TDD, debugging, review, and verification. Not a hosting provider. |
-| **Docker** | Reproducible multi-stage production image build and isolated runtime smoke testing. |
-| **Node.js, pnpm, Rust, WebAssembly, Vite, Rspack** | Core development/build toolchain. |
-| **GitHub, GitLab, Bitbucket, Codeberg** | Public source-hosts available for future research. |
+The new docs/SECURITY-ARCHITECTURE.md defines the proposed client-side vault boundary, key hierarchy, authentication separation, provider responsibilities, threat model and release gates. It is a design proposal, not an implemented security feature.
 
-## Intended platform architecture
+E2EE is appropriate for private account data that can be encrypted in the browser before upload, such as synced history, bookmarks and preferences. The proxy must still process proxied requests to rewrite and route them; arbitrary proxied website traffic must not be advertised as end-to-end encrypted between the browser and destination.
 
-- **GitHub:** source of truth, review, CI and release gates.
-- **Cloudflare:** future edge ingress, TLS and routing.
-- **Vercel:** frontend build and static delivery once the WASM build is fixed and validated.
-- **Render:** primary Node/Wisp runtime.
-- **Supabase:** future application data services where needed.
-- **Cloud Run:** optional isolated beta/experimental previews only.
-- **Context7 and Superpowers:** development-time tools.
+The next security implementation steps are cryptographic library selection, vault core, OAuth integration through Supabase Auth, ciphertext-only sync, RLS, XSS/dependency hardening and independent review. No provider may receive the vault plaintext key.
 
-This is a target architecture, not a claim that all traffic currently flows through all providers. Stateful/authenticated/API/WebSocket paths must fail closed rather than silently move to an incompatible provider. Production changes, domain changes, traffic cutovers, database migrations, paid resources, and PR merges remain approval-gated.
+## Build, deployment and release safety
 
-## Current gaps
+- Keep production traffic on the current known-good origin until Vercel, Netlify, Cloudflare and Render have passed end-to-end tests.
+- Test HTTP frontend routing, API routing, /healthz, and Wisp WebSocket upgrades separately.
+- Use isolated preview credentials and data; never expose production user data to untrusted pull-request previews.
+- Verify Supabase schema, RLS, storage access and connection pooling before enabling user data features.
+- Do not run production deployments, traffic cutovers, schema migrations, paid upgrades or public domain changes without explicit approval.
+- Do not claim a platform is healthy based only on environment-variable presence.
 
-- New logo and favicon are waiting for the owner's design.
-- Maintenance PR remains open and unmerged. Its latest checks must pass on its final commit before it is considered validated.
-- Vercel's WASM/frontend build path needs repair and a successful preview.
-- Cloudflare Worker routing needs a Workers-runtime HTTP and WebSocket test before deployment.
-- Supabase needs a separately reviewed data/security design before schema changes.
-- Cloud Run remains inactive until cost and billing are explicitly approved.
-- Hardware acceleration remains research/planning, not an implemented feature.
-- No final public domain or production traffic cutover has been established in this snapshot.
+## Remaining work
 
-## Change log snapshot
+1. Audit the complete repository and the upstream sync proposal, then decide which upstream changes are compatible.
+2. Inventory existing API/serverless work before implementing Netlify Functions.
+3. Add and test Netlify function entry points and rewrites while preserving the public API contract.
+4. Update and test Cloudflare Worker routing for Vercel, Netlify and Render, including WebSocket upgrades.
+5. Recheck Vercel and Render deployments and verify Supabase configuration from live project state.
+6. Implement the client-side vault only after cryptographic dependency and threat-model review.
+7. Add regression, security, performance and low-memory device tests before production cutover.
 
-| Date | Work recorded |
-| --- | --- |
-| 2026-11-04 | Runtime optimisation and hosting work developed on the maintenance PR branch; production Docker/runtime validation passed on earlier revisions. |
-| 2026-11-05 | Platform architecture, manual Cloud Run preview design, and additional runtime/CI checks added to maintenance work. |
-| 2026-11-05 | GitHub repository renamed to Proxswera and its README introduction updated on the default branch. |
-| 2026-11-05 | Product identity, local setup, demo titles, and progress documentation updated on the maintenance PR branch. |
+No production cutover or database migration is authorized by this status document.
