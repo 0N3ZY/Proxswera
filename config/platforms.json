@@ -1,35 +1,38 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "application": "proxswera",
-  "policy": {
-    "discovery": "environment-and-health",
+  "platformPolicy": {
+    "count": 5,
+    "providers": ["cloudflare", "vercel", "netlify", "render", "supabase"],
     "unknownProvider": "disabled",
     "fallback": "fail-closed-for-stateful-and-authenticated-work",
     "productionChangesRequireApproval": true,
     "analytics": false,
     "paidPlanUpgrades": false
   },
+  "sourceControl": {
+    "provider": "github",
+    "role": "source-of-truth-and-control-plane",
+    "capabilities": ["pull-requests", "ci", "code-review", "release-gates", "provenance"],
+    "runtimeTraffic": false
+  },
   "providers": {
-    "github": {
-      "kind": "source-control",
-      "capabilities": [
-        "source-of-truth",
-        "pull-requests",
-        "ci",
-        "release-gates",
-        "provenance"
-      ],
-      "trafficRole": "control-plane",
-      "runtimeTraffic": false,
-      "required": true
+    "cloudflare": {
+      "kind": "edge-platform",
+      "capabilities": ["public-ingress", "dns", "tls", "request-routing", "firewall", "cache", "edge-health"],
+      "trafficRole": "edge",
+      "runtimeTraffic": true,
+      "required": false,
+      "environment": {
+        "workerOrigin": "CLOUDFLARE_WORKER_ORIGIN",
+        "renderOrigin": "RENDER_ORIGIN",
+        "vercelOrigin": "VERCEL_FRONTEND_ORIGIN",
+        "netlifyOrigin": "NETLIFY_FUNCTIONS_ORIGIN"
+      }
     },
     "vercel": {
       "kind": "frontend-platform",
-      "capabilities": [
-        "static-frontend",
-        "cdn",
-        "preview-deployments"
-      ],
+      "capabilities": ["static-frontend", "frontend-builds", "asset-cdn", "preview-deployments"],
       "trafficRole": "frontend",
       "runtimeTraffic": true,
       "required": false,
@@ -37,33 +40,25 @@
         "origin": "VERCEL_FRONTEND_ORIGIN"
       }
     },
-    "cloudflare": {
-      "kind": "edge-platform",
-      "capabilities": [
-        "public-ingress",
-        "request-routing",
-        "firewall",
-        "cache",
-        "edge-health"
-      ],
-      "trafficRole": "edge",
+    "netlify": {
+      "kind": "serverless-platform",
+      "capabilities": ["serverless-functions", "stateless-http", "function-previews"],
+      "trafficRole": "serverless-api",
       "runtimeTraffic": true,
       "required": false,
       "environment": {
-        "workerOrigin": "CLOUDFLARE_WORKER_ORIGIN",
-        "renderOrigin": "RENDER_ORIGIN",
-        "vercelOrigin": "VERCEL_FRONTEND_ORIGIN"
+        "origin": "NETLIFY_FUNCTIONS_ORIGIN"
+      },
+      "security": {
+        "statelessByDefault": true,
+        "noLongLivedSessions": true,
+        "secretsServerSideOnly": true
       }
     },
     "render": {
       "kind": "application-runtime",
-      "capabilities": [
-        "node-runtime",
-        "wisp-websocket",
-        "long-lived-http",
-        "health-checks"
-      ],
-      "trafficRole": "runtime",
+      "capabilities": ["node-runtime", "wisp-websocket", "long-lived-http", "health-checks"],
+      "trafficRole": "persistent-runtime",
       "runtimeTraffic": true,
       "required": true,
       "environment": {
@@ -72,13 +67,7 @@
     },
     "supabase": {
       "kind": "managed-data-platform",
-      "capabilities": [
-        "postgres",
-        "auth",
-        "storage",
-        "realtime",
-        "vectors"
-      ],
+      "capabilities": ["postgres", "auth", "storage", "realtime"],
       "trafficRole": "data",
       "runtimeTraffic": false,
       "required": false,
@@ -90,33 +79,8 @@
       "security": {
         "serverSecretServerSideOnly": true,
         "rlsRequiredForExposedTables": true,
-        "neverUseUserMetadataForAuthorization": true
-      }
-    },
-    "cloud-run": {
-      "kind": "preview-runtime",
-      "capabilities": [
-        "container-runtime",
-        "preview-deployments",
-        "tagged-revisions",
-        "no-traffic-rollouts",
-        "scale-to-zero"
-      ],
-      "trafficRole": "preview",
-      "runtimeTraffic": false,
-      "required": false,
-      "environment": {
-        "previewOrigin": "CLOUD_RUN_PREVIEW_ORIGIN"
-      },
-      "deployment": {
-        "trigger": "manual-workflow-dispatch",
-        "authentication": "github-oidc-workload-identity-federation",
-        "productionTraffic": false,
-        "minimumInstances": 0,
-        "maximumInstances": 1,
-        "requiresExistingService": true,
-        "requiresExistingArtifactRegistry": true,
-        "publicAccessChanges": false
+        "neverUseUserMetadataForAuthorization": true,
+        "vaultPayloadsClientEncrypted": true
       }
     }
   },
@@ -124,96 +88,58 @@
     {
       "match": "/*",
       "destination": "render",
-      "protocols": [
-        "websocket"
-      ],
+      "protocols": ["websocket"],
       "cache": false,
-      "reason": "Wisp uses a WebSocket and must reach the persistent runtime."
+      "reason": "Wisp WebSocket sessions require the persistent runtime."
     },
     {
       "match": "/api/*",
-      "destination": "render",
-      "protocols": [
-        "http",
-        "https"
-      ],
+      "destination": "netlify",
+      "protocols": ["http", "https"],
       "cache": false,
-      "reason": "Application APIs remain on the application runtime."
+      "reason": "Stateless serverless API operations execute on Netlify."
     },
     {
       "match": "/healthz",
       "destination": "render",
-      "protocols": [
-        "http",
-        "https"
-      ],
+      "protocols": ["http", "https"],
       "cache": false,
-      "reason": "Runtime health reflects the Render service."
+      "reason": "Runtime health reflects the persistent Render service."
     },
     {
       "match": "/__edge/health",
       "destination": "cloudflare",
-      "protocols": [
-        "http",
-        "https"
-      ],
+      "protocols": ["http", "https"],
       "cache": false,
-      "reason": "Edge health is handled by the Worker."
+      "reason": "Edge health is handled by the Cloudflare Worker."
     },
     {
       "match": "/*",
       "destination": "vercel",
-      "protocols": [
-        "http",
-        "https"
-      ],
+      "protocols": ["http", "https"],
       "cache": "static-assets-only",
-      "reason": "Frontend navigation and static assets use Vercel when configured."
+      "reason": "Frontend navigation and static assets use Vercel."
     }
   ],
   "developmentTools": {
     "context7": {
       "kind": "documentation-tool",
       "scope": "development-time",
-      "capabilities": [
-        "versioned-library-documentation",
-        "api-reference",
-        "current-examples"
-      ]
+      "capabilities": ["versioned-library-documentation", "api-reference", "current-examples"]
     },
     "superpowers": {
       "kind": "engineering-workflow-tool",
       "scope": "development-time",
-      "capabilities": [
-        "brainstorming",
-        "planning",
-        "test-driven-development",
-        "debugging",
-        "code-review",
-        "verification"
-      ]
+      "capabilities": ["brainstorming", "planning", "test-driven-development", "debugging", "code-review", "verification"]
     }
   },
-  "releaseChannels": {
-    "stable": {
-      "default": true,
-      "optIn": false,
-      "productionTraffic": true,
-      "promotionRequiresApproval": true
-    },
-    "beta": {
-      "default": false,
-      "optIn": true,
-      "provider": "cloud-run",
-      "productionTraffic": false,
-      "autoPromotion": false
-    },
-    "experimental": {
-      "default": false,
-      "optIn": true,
-      "provider": "cloud-run",
-      "productionTraffic": false,
-      "autoPromotion": false
-    }
+  "previewPolicy": {
+    "channels": ["stable", "beta", "experimental"],
+    "default": "stable",
+    "betaAndExperimentalRequireOptIn": true,
+    "productionTraffic": false,
+    "autoPromotion": false,
+    "providers": ["vercel", "netlify"],
+    "promotionRequiresApproval": true
   }
 }
