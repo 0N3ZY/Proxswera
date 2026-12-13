@@ -70,9 +70,15 @@ export default {
           upstream: health.ok ? "healthy" : "unhealthy",
           upstreamStatus: health.status,
           frontendConfigured: Boolean(env.VERCEL_FRONTEND_ORIGIN),
+          apiConfigured: Boolean(env.NETLIFY_FUNCTIONS_ORIGIN),
         }, health.ok ? 200 : 503);
       } catch {
-        return json({ edge: "cloudflare-worker", upstream: "unreachable" }, 503);
+        return json({
+          edge: "cloudflare-worker",
+          upstream: "unreachable",
+          frontendConfigured: Boolean(env.VERCEL_FRONTEND_ORIGIN),
+          apiConfigured: Boolean(env.NETLIFY_FUNCTIONS_ORIGIN),
+        }, 503);
       }
     }
 
