@@ -25,15 +25,23 @@ The runtime and proxy engine are not being replaced by the hosting split. Platfo
 
 | Platform | Intended responsibility | Implementation status |
 | --- | --- | --- |
-| Cloudflare | Edge ingress, DNS, TLS, filtering and routing | Worker exists; production routing/cutover is not verified |
-| Vercel | Frontend builds, previews and static asset delivery | Project exists; current deployment health must be rechecked |
-| Netlify | Stateless serverless API functions | Target selected; function inventory and migration are not yet complete |
-| Render | Persistent Node runtime, Wisp WebSockets and long-lived work | Current runtime host |
-| Supabase | PostgreSQL, authentication, storage and realtime | Target data platform; schema, RLS and connection behavior require a fresh audit |
+| Cloudflare | Edge ingress, DNS, TLS, filtering and routing | Worker configuration exists; production routing/cutover is not verified |
+| Vercel | Frontend builds, previews and static asset delivery | Project exists; main production deployment is READY, but the latest preview is still queued |
+| Netlify | Stateless serverless API functions | No Netlify project or function entry point is currently configured |
+| Render | Persistent Node runtime, Wisp WebSockets and long-lived work | One Proxswera web service is configured; no separate serverless service exists |
+| Supabase | PostgreSQL, authentication, storage and realtime | Active and healthy; public schema has no application tables, and no application migrations or Edge Functions exist |
 
 GitHub remains source control, CI and the engineering control plane; it is not counted as one of the five hosting/data platforms. Context7 and Superpowers are development-time tools.
 
 Google Cloud Run is excluded. Its preview workflow, documentation and provider entry are being removed from the architecture branch. Do not create Cloud Run resources or add it as a fallback.
+
+## Live Supabase audit (2026-12-13)
+
+The connected Proxswera Supabase project is ACTIVE_HEALTHY and runs PostgreSQL 17.11.0.018. The public schema currently contains no application tables; there are no application migrations and no Supabase Edge Functions. Supabase security, performance and health issue checks completed with no findings.
+
+The built-in Auth, Storage, Realtime and Vault schemas are platform-managed. The presence of the Supabase Vault extension does not make it Proxswera's E2EE vault and must not be treated as a substitute for client-side encryption. Do not alter extension-managed system tables as part of the application schema.
+
+Supabase's Data API exposure behavior changed in 2026: new public tables are not automatically exposed by default. Future application tables must have deliberate grants and row-level security policies designed for the actual ownership model. OAuth provider configuration has not yet been verified.
 
 ## Serverless migration status
 
