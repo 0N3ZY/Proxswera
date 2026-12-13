@@ -161,6 +161,7 @@ test("edge health checks Render and reports whether Vercel is configured", async
       upstream: "healthy",
       upstreamStatus: 200,
       frontendConfigured: true,
+      apiConfigured: false,
     });
   } finally {
     globalThis.fetch = originalFetch;
