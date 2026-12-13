@@ -136,6 +136,8 @@ test("returns structured health diagnostics for an invalid Render origin", async
   assert.deepEqual(await response.json(), {
     edge: "cloudflare-worker",
     upstream: "unreachable",
+    frontendConfigured: false,
+    apiConfigured: false,
   });
 });
 
