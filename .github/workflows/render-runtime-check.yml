@@ -40,7 +40,7 @@ jobs:
           bash -n scripts/vercel-build.sh
           node --check scripts/smoke-runtime.mjs
           node --check worker/worker.js
-          node --test tests/ci/workerProxy.test.mjs tests/ci/platformDiscovery.test.mjs tests/ci/cloudRunWorkflow.test.mjs tests/ci/buildConfig.test.mjs tests/ci/maintenanceWorkflow.test.mjs tests/ci/releaseWorkflow.test.mjs tests/ci/settingsNormalizers.test.mjs
+          node --test tests/ci/workerProxy.test.mjs tests/ci/platformDiscovery.test.mjs tests/ci/platformPolicy.test.mjs tests/ci/buildConfig.test.mjs tests/ci/maintenanceWorkflow.test.mjs tests/ci/releaseWorkflow.test.mjs tests/ci/settingsNormalizers.test.mjs
           node --check tests/ci/packageValidation.js
 
       - name: Build production image

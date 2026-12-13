@@ -23,6 +23,8 @@ The project builds on Scramjet's interception, rewriting, and sandboxing techniq
 [Documentation](https://github.com/0N3ZY/Proxswera/tree/main/docs) |
 [Development guide](https://github.com/0N3ZY/Proxswera/blob/main/docs/DEVELOPMENT.md) |
 [Project progress](https://github.com/0N3ZY/Proxswera/blob/main/docs/PROJECT-STATUS.md) |
+[Platform architecture](https://github.com/0N3ZY/Proxswera/blob/main/docs/PLATFORM-ARCHITECTURE.md) |
+[Security architecture](https://github.com/0N3ZY/Proxswera/blob/main/docs/SECURITY-ARCHITECTURE.md) |
 [Upstream documentation](https://github.com/MercuryWorkshop/scramjet/wiki) |
 [Upstream community](https://discord.gg/tmApqGqfX2)
 
@@ -110,10 +112,10 @@ Open **http://localhost:10000**. The production runtime exposes `/healthz`; Wisp
 
 ## Project documentation
 
-- [Project status and work completed](docs/PROJECT-STATUS.md) — infrastructure, testing, hardware acceleration research, and known gaps.
+- [Project status and work completed](docs/PROJECT-STATUS.md)
 - [Development guide](docs/DEVELOPMENT.md)
-- [Platform architecture](docs/PLATFORM-ARCHITECTURE.md)
-- [Cloud Run previews](docs/CLOUD-RUN-PREVIEWS.md)
+- [Five-platform architecture](docs/PLATFORM-ARCHITECTURE.md)
+- [Security and end-to-end encryption architecture](docs/SECURITY-ARCHITECTURE.md)
 
 ## Upstream project and licensing
 

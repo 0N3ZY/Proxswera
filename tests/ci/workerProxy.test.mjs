@@ -26,7 +26,7 @@ test("routes normal frontend traffic to Vercel when configured", async () => {
   }
 });
 
-test("routes API traffic to Render even when Vercel is configured", async () => {
+test("routes stateless API traffic to Netlify when configured", async () => {
   const originalFetch = globalThis.fetch;
   let captured;
   globalThis.fetch = async (request) => {
@@ -38,13 +38,25 @@ test("routes API traffic to Render even when Vercel is configured", async () => 
       new Request("https://edge.example.test/api/session"),
       {
         RENDER_ORIGIN: "https://scramjetfork.onrender.com",
+        NETLIFY_FUNCTIONS_ORIGIN: "https://proxswera.netlify.app",
         VERCEL_FRONTEND_ORIGIN: "https://proxswera.vercel.app",
       },
     );
-    assert.equal(captured.url, "https://scramjetfork.onrender.com/api/session");
+    assert.equal(captured.url, "https://proxswera.netlify.app/api/session");
   } finally {
     globalThis.fetch = originalFetch;
   }
+});
+
+test("fails closed for API traffic until a Netlify origin is configured", async () => {
+  const response = await worker.fetch(new Request("https://edge.example.test/api/session"), {
+    RENDER_ORIGIN: "https://scramjetfork.onrender.com",
+    VERCEL_FRONTEND_ORIGIN: "https://proxswera.vercel.app",
+  });
+  assert.equal(response.status, 503);
+  assert.deepEqual(await response.json(), {
+    error: "The selected platform is not configured.",
+  });
 });
 
 test("routes Wisp WebSocket upgrades to Render", async () => {
@@ -86,9 +98,9 @@ test("falls back to Render for frontend requests until Vercel is configured", as
   }
 });
 
-test("returns a structured 503 when the selected Render origin is invalid", async () => {
+test("returns a structured 503 when the selected Netlify origin is invalid", async () => {
   const response = await worker.fetch(new Request("https://edge.example.test/api/"), {
-    RENDER_ORIGIN: "http://127.0.0.1:4141",
+    NETLIFY_FUNCTIONS_ORIGIN: "http://127.0.0.1:8888",
   });
   assert.equal(response.status, 503);
   assert.deepEqual(await response.json(), {
@@ -124,6 +136,8 @@ test("returns structured health diagnostics for an invalid Render origin", async
   assert.deepEqual(await response.json(), {
     edge: "cloudflare-worker",
     upstream: "unreachable",
+    frontendConfigured: false,
+    apiConfigured: false,
   });
 });
 
@@ -149,6 +163,7 @@ test("edge health checks Render and reports whether Vercel is configured", async
       upstream: "healthy",
       upstreamStatus: 200,
       frontendConfigured: true,
+      apiConfigured: false,
     });
   } finally {
     globalThis.fetch = originalFetch;
