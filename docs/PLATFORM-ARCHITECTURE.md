@@ -1,80 +1,82 @@
 # Platform-aware Proxswera architecture
 
-This document defines the platform responsibilities and traffic contract for Proxswera. The machine-readable source of truth is `config/platforms.json`.
+This document defines the five-platform responsibility split and the request-routing contract for Proxswera. The machine-readable source of truth is `config/platforms.json`.
 
-## Platform roles
+## The five platforms
 
 | Platform | Designated responsibility | Must not be used for |
 | --- | --- | --- |
-| GitHub | Source of truth, code review, CI, provenance, release gates | Serving end-user application traffic |
-| Vercel | Frontend build/deployment, static asset CDN, branch previews | Persistent Wisp sessions or primary database |
-| Cloudflare | Public ingress, DNS, TLS, filtering, caching and path routing | Durable application state or the main Wisp process |
-| Render | Node.js application runtime, Wisp WebSocket sessions, long-lived HTTP work | Source control or static frontend build hosting as the default |
-| Supabase | PostgreSQL, authentication, storage, realtime and vector data | Static asset delivery or reverse-proxy ingress |
+| Cloudflare | Public ingress, DNS, TLS, edge filtering, caching and path routing | Durable application state or the primary Wisp process |
+| Vercel | Frontend builds, static asset delivery and frontend previews | Persistent Wisp sessions or primary database operations |
+| Netlify | Stateless serverless functions and short-lived HTTP API operations | Long-lived sessions, Wisp/WebSockets or durable state |
+| Render | Persistent Node.js application runtime, Wisp WebSocket sessions and long-lived work | Static frontend hosting or short-lived serverless functions |
+| Supabase | PostgreSQL, authentication, storage and realtime data services | Public reverse-proxy ingress or static asset delivery |
+
+GitHub remains the source-control and engineering control plane. It is not an application hosting provider and is not counted among the five runtime/data platforms. Context7 and Superpowers remain development-time tools, not deployment platforms.
+
+Google Cloud Run is not part of this architecture and must not be introduced as a fallback, preview host or deployment target.
 
 ## Intended request flow
 
-1. Browser requests enter through the Cloudflare Worker once a public hostname is assigned.
-2. Frontend navigation and static assets route to the Vercel deployment.
-3. `/api/*`, `/healthz` and Wisp WebSocket traffic route to Render.
-4. Render accesses Supabase server-side for database, auth and storage operations.
-5. GitHub coordinates code changes and checks; it is a control-plane integration, not a request destination.
+1. Browser traffic enters through Cloudflare after the Worker and custom-domain route have been configured and tested.
+2. Frontend navigation and static assets route to Vercel.
+3. Stateless `/api/*` operations route to Netlify Functions.
+4. Wisp WebSocket upgrades and long-lived application work route to Render.
+5. Render and Netlify access Supabase server-side only for operations that require persistent data.
+6. GitHub coordinates code review, CI, provenance and approval-gated releases.
 
-The current Worker must not be switched to this split route until a successful Vercel preview exists and an end-to-end HTTP plus WebSocket test passes. Until then, keep the current Render origin as the safe fallback.
+The Worker must preserve the current Render origin as the safe fallback for frontend traffic until a Vercel preview is healthy. It must not silently route a failed Netlify API request or an authenticated/stateful operation to another provider.
 
-## Automatic provider discovery
+## Workload placement rules
 
-Scramjet reads the registry and the deployment environment. A provider is considered available only when:
-- its required configuration is present;
-- its URL is a valid HTTPS origin (WSS is used for WebSocket endpoints);
-- its health check succeeds where a health endpoint exists; and
-- the requested capability is declared by that provider.
-
-Unknown providers are disabled by default. A provider outage may only fall back to another provider when the operation is safe and semantically equivalent. Stateful sessions, authentication, database writes and WebSocket sessions fail closed rather than silently moving to a different service.
+- A function is eligible for Netlify only when it is stateless or uses explicitly designed external persistence, fits the provider's execution limits, and does not require a durable connection.
+- Wisp, WebSocket upgrades, long-lived streams and in-memory session state stay on Render.
+- Frontend assets and browser navigation belong on Vercel.
+- Cloudflare performs edge routing and transport protection; it is not the source of truth for application data.
+- Supabase stores durable data. Tables exposed through its APIs require row-level security and ownership policies.
+- A provider is available only when its required configuration is present and its health checks pass. Configuration alone must never be reported as health.
+- Unknown providers are disabled. Stateful, authenticated and non-idempotent operations fail closed rather than being replayed or silently moved.
 
 ## Environment contract
 
-Only set variables for services actually connected to the deployment environment:
+Only configure values for services actually connected to the deployment:
 
-- `VERCEL_FRONTEND_ORIGIN`: Vercel deployment origin, no path or credentials.
+- `VERCEL_FRONTEND_ORIGIN`: Vercel frontend HTTPS origin, without a path or credentials.
+- `NETLIFY_FUNCTIONS_ORIGIN`: Netlify site HTTPS origin that receives rewritten `/api/*` requests.
+- `RENDER_ORIGIN`: Render runtime HTTPS origin.
 - `CLOUDFLARE_WORKER_ORIGIN`: public Worker/custom-domain origin after it is configured.
-- `RENDER_ORIGIN`: Render runtime origin.
 - `SUPABASE_URL`: Supabase project URL.
-- `SUPABASE_PUBLISHABLE_KEY`: browser-safe publishable key, only where direct client access is intended.
-- `SUPABASE_SECRET_KEY`: server-only secret key; never expose it to Vite, browser bundles, logs or preview artifacts.
+- `SUPABASE_PUBLISHABLE_KEY`: browser-safe key only where direct client access is explicitly intended.
+- `SUPABASE_SECRET_KEY`: server-only secret; never expose it to Vite, browser bundles, logs or preview artifacts.
 
-Never commit credentials. Use platform environment-variable stores. Preview environments must use isolated preview data/credentials; do not point untrusted pull-request previews at production user data.
+Netlify must rewrite the public `/api/*` contract to its function entry points without exposing internal function paths as a required client API. The Worker and Netlify routing rules must be tested together to prevent path loss, double prefixes or accidental caching.
+
+Never commit credentials. Use each platform's environment-variable store. Preview environments must use isolated preview data and credentials; untrusted pull-request previews must not access production user data.
+
+## Transport and data security
+
+TLS protects each network hop: browser to Cloudflare, Cloudflare to the selected origin, and application services to Supabase. This is transport encryption, not end-to-end encryption. Proxswera necessarily processes proxied web requests to rewrite and route them, so arbitrary proxied page traffic cannot honestly be described as opaque end-to-end encrypted between the user's browser and the destination website.
+
+Account vault data such as synced history, bookmarks, settings and other private user records must be encrypted in the client before upload. Supabase and application providers should receive ciphertext and the minimum metadata needed to store and synchronize it. Providers must never receive the vault's plaintext encryption key. See [Security and end-to-end encryption](./SECURITY-ARCHITECTURE.md).
 
 ## Deployment and safety policy
 
-- GitHub pull requests run validation and create isolated previews.
-- Vercel previews and Render PR previews are for testing only.
-- Production deploys, domain changes, schema migrations and traffic cutovers require an explicit approval gate.
-- Cloudflare `workers.dev` and preview URLs remain disabled; configure and review a custom domain or route before enabling public edge traffic.
-- GitHub Releases, npm publishing and GitHub Pages deployment are not run by ordinary pushes; they require a manual `workflow_dispatch` with `confirm_production_release=true`. Protect the `production-release` and `github-pages` environments with reviewers where available.
-- No paid-plan upgrades or analytics are enabled by this architecture.
+- Pull requests run validation and isolated previews.
+- Vercel and Netlify previews are for testing only and must use non-production credentials/data.
+- Production deploys, domain changes, schema migrations and traffic cutovers require explicit approval.
+- Keep Cloudflare preview URLs and public ingress disabled until the Worker implementation and HTTP/WebSocket routing pass end-to-end tests.
+- No analytics, paid-plan upgrades or new paid resources are enabled by this architecture.
 - Supabase exposed tables require RLS and policies designed for the actual ownership model.
 - No third-party source is installed or executed merely because it was discovered.
 
-## Current integration gaps
+## Cutover checklist
 
-This registry is the desired routing contract, not proof that every route is live. Before cutover:
-1. Build and test the Vercel frontend from the exact Scramjet branch (including WASM/runtime artifacts).
-2. Implement and test the Cloudflare Worker split routing, including WebSocket forwarding.
-3. Configure server-side Supabase access and RLS only for features that need persistence.
-4. Verify each provider with health checks and confirm the fallback behavior.
-5. Keep the Render production service and current public route unchanged until the full path passes.
+1. Audit each existing serverless function and classify it as Netlify-eligible, Render-persistent, frontend-only or removable.
+2. Add Netlify function entry points and a tested rewrite for the public `/api/*` contract.
+3. Test Cloudflare routing for frontend HTTP, API HTTP, health checks and Wisp WebSocket upgrades.
+4. Verify Vercel, Netlify and Render origins and health independently.
+5. Verify Supabase schema, RLS, connection pooling and server-only secret handling.
+6. Confirm E2EE vault behavior independently of OAuth authentication and provider storage.
+7. Keep the current production origin and traffic unchanged until the full path passes.
 
-
-## Preview and development tooling
-
-Google Cloud Run is an optional preview-only runtime. Beta and experimental revisions are deployed with a unique tag and zero production traffic; the stable revision continues serving normal traffic. The preview workflow is manual, uses GitHub OIDC with Google Workload Identity Federation, and refuses to create missing Cloud Run services or Artifact Registry repositories. Preview deployment must not change public IAM access. Keep minimum instances at zero and cap preview instances.
-
-Context7 and Superpowers are development-time tools, not hosting providers. Context7 supplies current library/API documentation; Superpowers supplies structured planning, TDD, debugging, review and verification workflows. Neither belongs in application traffic routing.
-
-Release channels are Stable (default), Beta (opt-in) and Experimental (opt-in). Beta/Experimental remain isolated from production traffic and are never automatically promoted.
-
-Provider discovery distinguishes configuration from health: a configured provider is marked "not-checked" until an actual health probe succeeds. It must not be presented as healthy based only on environment variables.
-
-
-The Cloud Run preview workflow and required Google Cloud preparation are documented in [Cloud Run previews](./CLOUD-RUN-PREVIEWS.md). The workflow is manual-only and remains inactive until its GitHub environment is configured and a run is explicitly confirmed.
+A provider outage may only fall back when the operation is safe and semantically equivalent. Never replay a non-idempotent request automatically.
