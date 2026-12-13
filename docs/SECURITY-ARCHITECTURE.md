@@ -157,3 +157,61 @@ No production schema migration, provider cutover, public claim of E2EE support o
 - No custom cryptography is written.
 - No provider migration can change the vault's cryptographic trust boundary.
 - Proxy traffic that must be processed by Proxswera is never misrepresented as E2EE.
+
+
+## 13. Proposed application schema (not yet migrated)
+
+The current Supabase project has no application tables in the public schema. Keep it that way until the cryptographic envelope format and client implementation have passed review. The following is the intended minimal shape, not executable migration SQL.
+
+### vault_key_envelopes
+
+One row per unlock method and vault-key version:
+
+- `user_id`: foreign key to `auth.users(id)`;
+- `envelope_id`: client-generated UUID;
+- `envelope_kind`: constrained to `passphrase` or `recovery`;
+- `format_version`, `kdf_algorithm`, versioned `kdf_parameters`, and salt;
+- `wrapping_algorithm`, nonce and wrapped DEK ciphertext;
+- creation and rotation timestamps.
+
+Never store the passphrase, recovery secret or unwrapped DEK. A user may maintain a passphrase envelope and a recovery envelope for the same DEK. Updating the passphrase rewraps the DEK; it does not require re-encrypting every record.
+
+### vault_records
+
+One row per encrypted user record:
+
+- `user_id`: foreign key to `auth.users(id)`;
+- `record_id`: client-generated UUID;
+- `record_type` and `schema_version`;
+- `key_version` and `algorithm`;
+- nonce and ciphertext;
+- opaque revision/ordering metadata and timestamps.
+
+The server may index ownership, record identifiers and opaque update ordering. It must not index plaintext URLs, search terms, titles, notes or settings. Record IDs and types should be authenticated as associated data during encryption.
+
+### Access-control requirements
+
+- Grant only the minimum required table privileges to `authenticated`; do not grant anonymous access to private vault tables.
+- Enable RLS on both tables.
+- Every user-facing read, insert, update and delete policy must bind `user_id` to the verified `auth.uid()`.
+- UPDATE policies require both `USING` and `WITH CHECK` ownership predicates so a client cannot transfer a row to another user.
+- Do not authorize from `raw_user_meta_data`, client-supplied account IDs or record contents.
+- Use server-side service credentials only in narrowly scoped administrative operations; ordinary vault CRUD should remain subject to RLS.
+- Add only indexes justified by synchronization queries, initially ownership plus opaque record ID/revision.
+
+Because Supabase no longer automatically exposes new public tables through the Data API, any intended API exposure must be granted deliberately after RLS is enabled and verified. Do not create a migration until the final schema and policies have been reviewed. Then generate and test the migration using the current Supabase workflow.
+
+## 14. Acceptance tests for the vault
+
+Before enabling account sync, tests must demonstrate:
+
+1. A database dump contains no plaintext vault records or unlock secrets.
+2. A user cannot read, modify, delete or enumerate another user's envelopes or records.
+3. A new browser can restore the vault using the passphrase or recovery secret without a trusted-device approval.
+4. OAuth login alone cannot decrypt any record.
+5. Wrong passphrases, corrupted envelopes, modified ciphertext, replayed revisions and unsupported format versions fail closed.
+6. Changing a passphrase rewraps the DEK and does not silently change record contents.
+7. Recovery material is displayed once, never sent to the server and is not silently regenerated.
+8. Logout and lock clear in-memory key material; browser storage and logs contain no plaintext keys.
+9. A provider outage or partial sync never causes plaintext fallback or silent data loss.
+10. Supported low-memory browsers can unlock, encrypt and sync within the agreed performance budget.
